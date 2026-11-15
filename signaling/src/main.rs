@@ -1,32 +1,46 @@
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        State,
+        Path, State,
     },
     response::{Html, Response},
     routing::get,
     Router,
 };
 use tokio::{net::TcpListener, sync::broadcast};
+use std::{collections::HashMap, sync::Arc};
+use tokio::sync::Mutex;
+
+type RoomSender = broadcast::Sender<String>;
+type Rooms = Arc<Mutex<HashMap<String, RoomSender>>>;
 
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
-    let (messages, _) = broadcast::channel::<String>(32);
-
+    let rooms: Rooms = Arc::new(Mutex::new(HashMap::new()));
     let app = Router::new()
         .route("/", get(|| async { Html("<h1>Signaling server is running</h1>") }))
-        .route("/ws", get(connect))
-        .with_state(messages);
+        .route("/ws/{room_id}", get(connect))
+        .with_state(rooms);
 
-    let listener = TcpListener::bind("127.0.0.1:3000").await?;
+    let listener = TcpListener::bind("0.0.0.0:3000").await?;
     println!("Listening on http://localhost:3000");
     axum::serve(listener, app).await
 }
 
 async fn connect(
     ws: WebSocketUpgrade,
-    State(messages): State<broadcast::Sender<String>>,
+    Path(room_id): Path<String>,
+    State(rooms): State<Rooms>,
 ) -> Response {
+    let messages = {
+        let mut rooms = rooms.lock().await;
+
+        rooms
+            .entry(room_id)
+            .or_insert_with(|| broadcast::channel::<String>(32).0)
+            .clone()
+    };
+
     ws.on_upgrade(move |socket| relay(socket, messages))
 }
 
