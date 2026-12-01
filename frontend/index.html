@@ -88,7 +88,7 @@
         <input type="text" id="roomId" placeholder="Enter Room ID">
     </div>
     <div>
-        <button style="background-color: green;" onclick="startLocalTest()">Test Call</button>
+        <button style="background-color: green;" onclick="startServerCall()">Start Call</button>
         <button id="cameraButton" onclick="toggleCamera()">Turn Camera On</button>
         <button id="muteButton" onclick="mute()">Mute</button>
         <button style="background-color: red;" onclick="endCall()">End Call</button>
@@ -97,7 +97,7 @@
     <p id="status">Status: Not connected</p>
 
     <script src="webrtc.js"></script>
-    <script src="test.js"></script>
+    <script src="signaling.js"></script>
     <script>
         let localStream = null;
 
@@ -188,7 +188,7 @@
 
     // Stop all local media tracks and reset the interface
     function endCall() {
-        stopLocalTest();
+        stopServerCall();
         //close WebRTC connection
         closePeerConnection();  
 
