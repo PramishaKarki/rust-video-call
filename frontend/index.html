@@ -34,6 +34,7 @@
             align-items: center;
             justify-content: center;
             border-radius: 10px;
+            object-fit: cover;
         }
 
         button {
@@ -48,6 +49,28 @@
         button:disabled {
             opacity: 0.65;
         }
+
+        .remote-wrapper {
+            position: relative;
+            width: 300px;
+            height: 200px;
+        }
+
+        .remote-wrapper .video-box {
+            width: 100%;
+            height: 100%;
+        }
+
+        #remotePlaceholder {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 18px;
+            pointer-events: none;
+        }
     </style>
 </head>
 
@@ -55,17 +78,159 @@
     <h1>Rust Video Caller</h1>
 
     <div class="video-container">
-        <div class="video-box">Your Video</div>
-        <div class="video-box">User 2 Video</div>
+        <video id="localVideo" class="video-box" autoplay muted playsinline></video>
+    <div class="remote-wrapper"><video id="remoteVideo" class="video-box" autoplay playsinline></video>
+        <span id="remotePlaceholder">Waiting for others...</span>
     </div>
-
+    </div>
+    
     <div>
-        <button style="background-color: green;" onclick="startCall()">Start Call</button>
-        <button onclick="cameraOff()">Camera Off</button>
-        <button onclick="mute()">Mute</button>
+        <input type="text" id="roomId" placeholder="Enter Room ID">
+    </div>
+    <div>
+        <button style="background-color: green;" onclick="startLocalTest()">Test Call</button>
+        <button id="cameraButton" onclick="toggleCamera()">Turn Camera On</button>
+        <button id="muteButton" onclick="mute()">Mute</button>
         <button style="background-color: red;" onclick="endCall()">End Call</button>
     </div>
 
-    <p>Status: Interface preview (not connected)</p>
+    <p id="status">Status: Not connected</p>
+
+    <script src="webrtc.js"></script>
+    <script src="test.js"></script>
+    <script>
+        let localStream = null;
+
+        // Turn the local camera on or off
+        async function toggleCamera() {
+        const video = document.getElementById("localVideo");
+        const button = document.getElementById("cameraButton");
+        const status = document.getElementById("status");
+
+        try {
+            // Request camera and microphone access for the first time
+            if (!localStream) {
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+
+                video.srcObject = localStream;
+                button.textContent = "Turn Camera Off";
+                status.textContent = "Status: Camera and microphone ready";
+                return;
+            }
+
+            //enable or disable the video track using Rust/WASM
+            if (typeof window.toggleCameraRust !== "function") {
+                status.textContent = "Status: Rust/WASM is not ready";
+                return;
+            }
+            const enabled = window.toggleCameraRust();
+
+            button.textContent = enabled ? "Turn Camera Off" : "Turn Camera On";
+            status.textContent = enabled ? "Status: Camera on" : "Status: Camera off";
+            console.log("Camera toggled using Rust/WASM");
+        } catch (error) {
+            status.textContent = "Media error: " + error.message;
+        }
+    }
+
+    // Mute or unmute the microphone
+    function mute() {
+        const button = document.getElementById("muteButton");
+        const status = document.getElementById("status");
+
+        if (!localStream) {
+            status.textContent = "Status: Turn on the camera first";
+            return;
+        }
+
+        if(typeof window.toggleMuteRust !== "function") {
+            status.textContent = "Status: Rust/WASM not loaded yet";
+            return;
+        }
+
+        try{
+            //call webassembly function to toggle mute
+            const enabled = window.toggleMuteRust();
+            button.textContent = enabled ? "Mute" : "Unmute";
+            status.textContent = enabled ? "Status: Microphone on" : "Status: Microphone muted";
+
+            console.log("Microphone toggled using Rust/WASM");
+        }catch(error){
+            status.textContent = "Error toggling microphone: " + error.message;
+        }
+    }
+
+    //start call function
+    function startCall(){
+        const status = document.getElementById("status");
+        //verify if camera and microphone is initialized
+        if(!localStream){
+            status.textContent = "Status: Please turn on the camera first";
+            return;
+        }
+
+        if(peerConnection){
+            status.textContent = "Status: WebRTC already initialized";
+            return;
+        }
+
+        try{
+            createPeerConnection(localStream);
+            status.textContent = "Status: WebRTC initialized, ready to connect";
+            console.log("WebRTC initialized with local stream");
+        }catch(error){
+            status.textContent = "Error initializing WebRTC: " + error.message;
+        }
+    }
+
+    // Stop all local media tracks and reset the interface
+    function endCall() {
+        stopLocalTest();
+        //close WebRTC connection
+        closePeerConnection();  
+
+        // Use Rust/WASM to stop the camera and microphone
+        if (typeof window.stopCameraRust === "function") {
+            try {
+                window.stopCameraRust();
+                console.log("Camera stopped using Rust/WASM");
+            } catch (error) {
+                console.error("Error stopping camera:", error);
+
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                }
+            }
+        } else if (localStream) {
+            // Fallback if WASM hasn't loaded
+            localStream.getTracks().forEach(track => track.stop());
+        }
+
+        localStream = null;
+        document.getElementById("localVideo").srcObject = null;
+        document.getElementById("remoteVideo").srcObject = null;
+
+        document.getElementById("cameraButton").textContent ="Turn Camera On";
+        document.getElementById("muteButton").textContent ="Mute";
+        document.getElementById("status").textContent ="Status: Local media stopped";
+    }
+    </script>
+
+    <script type="module">
+        import init, { stop_camera, toggle_mute, toggle_camera } from "./pkg/wasm_client.js";
+        try {
+            await init();
+            
+            window.stopCameraRust = stop_camera;
+            window.toggleMuteRust = toggle_mute;
+            window.toggleCameraRust = toggle_camera;
+            console.log("Rust/WASM loaded successfully!");
+        } catch (error) {
+        console.error("Failed to load Rust/WASM:", error);
+    }
+</script>
 </body>
 </html>
