@@ -71,9 +71,12 @@ function startServerCall() {
 
     preparePeerConnection();
 
+    //connect to the signaling server (or tunnel)
+    const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+    const serverUrl = isLocal ? "ws://localhost:3000" : "wss://garbage-sponsorship-purchase-municipality.trycloudflare.com";
+    
     socket = new WebSocket(
-        "ws://" + window.location.hostname +
-        ":3000/ws/" + encodeURIComponent(roomId)
+        serverUrl + "/ws/" + encodeURIComponent(roomId)
     );
 
     const currentSocket = socket;
