@@ -71,9 +71,8 @@ function startServerCall() {
 
     preparePeerConnection();
 
-    //connect to the signaling server (or tunnel)
-    const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
-    const serverUrl = isLocal ? "ws://localhost:3000" : "wss://garbage-sponsorship-purchase-municipality.trycloudflare.com";
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    const serverUrl = `${proto}//${location.host}`;
     
     socket = new WebSocket(
         serverUrl + "/ws/" + encodeURIComponent(roomId)
@@ -117,21 +116,15 @@ async function handleSignal(message) {
     if (message.from === clientId) return;
     if (message.to && message.to !== clientId) return;
 
-    if (remotePeerId && message.from !== remotePeerId) {
-    // A new participant may be replacing someone who disconnected
-    if (
-        message.type === "join" &&
-        peerConnection &&
-        ["disconnected", "failed", "closed"].includes(
-            peerConnection.connectionState
-        )
-    ) {
-        closePeerConnection();
-        remotePeerId = null;
-        offerSent = false;
-    } else 
-        return;
-    
+if (remotePeerId && message.from !== remotePeerId) {
+        // A join from a new client id means the old peer reloaded or left;
+        if (message.type === "join") {
+            closePeerConnection();
+            remotePeerId = null;
+            offerSent = false;
+        } else {
+            return;
+        }
     }
 
     if (message.type === "join" || message.type === "present") {
@@ -208,3 +201,6 @@ function stopServerCall() {
     remotePeerId = null;
     offerSent = false;
 }
+
+// Tell the other peer right away when this tab is closed or refreshed
+window.addEventListener("pagehide", () => sendSignal("leave"));

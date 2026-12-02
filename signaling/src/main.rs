@@ -3,13 +3,14 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Path, State,
     },
-    response::{Html, Response},
+    response::Response,
     routing::get,
     Router,
 };
 use tokio::{net::TcpListener, sync::broadcast};
 use std::{collections::HashMap, sync::Arc};
 use tokio::sync::Mutex;
+use tower_http::services::ServeDir;
 
 type RoomSender = broadcast::Sender<String>;
 type Rooms = Arc<Mutex<HashMap<String, RoomSender>>>;
@@ -17,9 +18,10 @@ type Rooms = Arc<Mutex<HashMap<String, RoomSender>>>;
 #[tokio::main]
 async fn main() -> std::io::Result<()> {
     let rooms: Rooms = Arc::new(Mutex::new(HashMap::new()));
+    let frontend_dir = std::env::var("FRONTEND_DIR").unwrap_or_else(|_| "../frontend".to_string());
     let app = Router::new()
-        .route("/", get(|| async { Html("<h1>Signaling server is running</h1>") }))
         .route("/ws/{room_id}", get(connect))
+        .fallback_service(ServeDir::new(frontend_dir))
         .with_state(rooms);
 
     let listener = TcpListener::bind("0.0.0.0:3000").await?;
