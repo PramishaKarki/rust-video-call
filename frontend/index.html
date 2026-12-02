@@ -122,11 +122,14 @@
             }
 
             //enable or disable the video track using Rust/WASM
-            if (typeof window.toggleCameraRust !== "function") {
-                status.textContent = "Status: Rust/WASM is not ready";
-                return;
+            let enabled;
+            if (typeof window.toggleCameraRust === "function") {
+                enabled = window.toggleCameraRust();
+            } else {
+                const track = localStream.getVideoTracks()[0];
+                track.enabled = !track.enabled;
+                enabled = track.enabled;
             }
-            const enabled = window.toggleCameraRust();
 
             button.textContent = enabled ? "Turn Camera Off" : "Turn Camera On";
             status.textContent = enabled ? "Status: Camera on" : "Status: Camera off";
@@ -146,14 +149,15 @@
             return;
         }
 
-        if(typeof window.toggleMuteRust !== "function") {
-            status.textContent = "Status: Rust/WASM not loaded yet";
-            return;
-        }
-
         try{
-            //call webassembly function to toggle mute
-            const enabled = window.toggleMuteRust();
+            let enabled;
+            if (typeof window.toggleMuteRust === "function") {
+                enabled = window.toggleMuteRust();
+            } else {
+                const track = localStream.getAudioTracks()[0];
+                track.enabled = !track.enabled;
+                enabled = track.enabled;
+            }
             button.textContent = enabled ? "Mute" : "Unmute";
             status.textContent = enabled ? "Status: Microphone on" : "Status: Microphone muted";
 

@@ -2,6 +2,7 @@
 let socket = null;
 let remotePeerId = null;
 let offerSent = false;
+let pingTimer = null;
 
 const clientId = crypto.randomUUID();
 
@@ -83,6 +84,11 @@ function startServerCall() {
     socket.onopen = () => {
         sendSignal("join");
         status.textContent = "Status: Waiting for others...";
+        pingTimer = setInterval(() => {
+            if (currentSocket.readyState === WebSocket.OPEN) {
+                currentSocket.send(JSON.stringify({ type: "ping", from: clientId }));
+            }
+        }, 25000);
     };
 
     socket.onmessage = async (event) => {
@@ -98,6 +104,8 @@ function startServerCall() {
     socket.onerror = () => {
         status.textContent = "Status: Signaling server error";
     };
+
+    clearInterval(pingTimer);
 
     socket.onclose = () => {
         if (socket !== currentSocket) return;
@@ -115,6 +123,7 @@ function startServerCall() {
 async function handleSignal(message) {
     if (message.from === clientId) return;
     if (message.to && message.to !== clientId) return;
+    if (message.type === "ping") return;
 
 if (remotePeerId && message.from !== remotePeerId) {
         // A join from a new client id means the old peer reloaded or left;
