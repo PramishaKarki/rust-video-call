@@ -1,0 +1,118 @@
+This folder contains the final report, source code, and supporting files for the CSC 461 final project.
+
+Project Information
+    Project: Rust Video Caller
+    Track: Track 1 (Learning a New Programming Language)
+    Language: Rust
+    Team: Samuel Cheong and Pramisha Karki
+    GitHub: https://github.com/PramishaKarki/rust-video-call
+
+Rust Video Caller is a browser-based video call application for two users.
+The Rust server serves the web page and passes WebRTC signaling messages
+between the browsers over WebSockets. The WebAssembly client controls the
+local camera and microphone. WebRTC carries the audio and video between
+the browsers, using a TURN relay if one is needed and available.
+
+Files:
+    Final_Report.pdf - Final project report.
+
+    README.md - Project information and instructions to build, run, and test
+    the application.
+
+    source/rust-video-call/signaling/ - Rust server that serves the frontend
+    and handles WebSocket signaling.
+
+    source/rust-video-call/wasm-client/ - Rust code compiled to WebAssembly
+    for camera and microphone controls.
+
+    source/rust-video-call/frontend/ - HTML and JavaScript for the browser
+    interface and WebRTC connection.
+
+    supporting/test_plan.md - Manual test plan and results table.
+
+    supporting/sample_signaling_messages.json - Example signaling messages
+    exchanged by two clients.
+
+Required Software
+    Rust stable 1.85 or newer, installed with rustup: https://rustup.rs
+    A modern browser, such as Chrome, Edge, Firefox, or Safari
+    A camera and microphone
+    Linux, macOS, Windows, or WSL 2
+
+    After installing Rust, run:
+        rustup target add wasm32-unknown-unknown
+        cargo install wasm-pack
+
+    For testing on two devices, install cloudflared or use another HTTPS
+    tunnel service:
+        https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/downloads/
+
+Dependencies
+    Cargo installs the Rust dependencies automatically.
+        signaling/ - axum 0.8 (ws), tokio 1, and tower-http 0.6 (fs)
+        wasm-client/ - wasm-bindgen 0.2 and web-sys 0.3
+
+    The frontend uses plain JavaScript and does not require npm.
+
+How to Build and Run
+    From the top folder of the extracted ZIP, run:
+        cd source/rust-video-call/wasm-client
+        wasm-pack build --target web --out-dir ../frontend/pkg
+
+    Rebuild the WebAssembly client after making changes in wasm-client/.
+
+    From the wasm-client folder, run:
+        cd ../signaling
+        cargo run
+
+    Leave the server running while testing. It listens on port 3000,
+    serves the page from ../frontend, and handles signaling at
+    /ws/{room_id}. Set FRONTEND_DIR to serve a different folder.
+
+How to Test
+    One Computer
+        Open http://localhost:3000 in two browser tabs.
+        Enter the same Room ID in both tabs.
+        Click Turn Camera On and allow camera and microphone access.
+        Click Start Call in both tabs.
+        Expected result: Each tab shows the other tab's video, and the
+        status reads "WebRTC connected."
+
+    Two Devices
+        Keep the Rust server running and open a second terminal.
+        Run:
+            cloudflared tunnel --url http://localhost:3000
+
+        Open the HTTPS address printed by cloudflared on both devices.
+        Enter the same Room ID, click Turn Camera On, and click Start Call
+        on both devices.
+
+        The HTTPS address changes when cloudflared restarts. If it returns
+        HTTP 429, wait a few minutes or use another HTTPS tunnel service.
+        Devices on different networks may need a TURN server. See the
+        comment in frontend/webrtc.js.
+
+Controls
+    Turn Camera On / Off - The first click requests camera and microphone
+    access. Later clicks turn the video track on or off.
+    Mute / Unmute - Turns the microphone track off or on.
+    Start Call - Joins the room and starts WebRTC negotiation.
+    End Call - Leaves the room and stops local media.
+
+Troubleshooting
+    getUserMedia is undefined
+        Use http://localhost:3000 on the computer running the server.
+        Use the HTTPS tunnel address on a second device.
+
+    Camera and mute controls are using the JavaScript fallback
+        Check that frontend/pkg/ exists. If it is missing, run the
+        wasm-pack build command again.
+
+    Cargo reports a workspace error or "no targets specified"
+        Run cargo run from signaling/. If Cargo still reports a workspace
+        error, check that each crate's Cargo.toml includes its [workspace]
+        section.
+
+    "Signaling server error" or "Server disconnected"
+        Check that cargo run is still running. If using a tunnel, make sure
+        both devices are using the latest HTTPS address.
